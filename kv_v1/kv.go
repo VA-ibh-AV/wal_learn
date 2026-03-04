@@ -1,15 +1,17 @@
-package main
+package kvv1
 
 import (
 	"bufio"
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 )
 
 type KV struct {
 	data map[string]string
 	wal  *os.File
+	mu   sync.RWMutex
 }
 
 func NewKV(path string) *KV {
@@ -44,10 +46,22 @@ func (kv *KV) replay() {
 
 func (kv *KV) Set(key, value string) {
 
+	kv.mu.Lock()
+
+	defer kv.mu.Unlock()
+
 	record := fmt.Sprintf("SET %s %s \n", key, value)
 
 	kv.wal.WriteString(record)
 	kv.wal.Sync()
 
 	kv.data[key] = value
+}
+
+func (kv *KV) Get(key string) (string, bool) {
+
+	kv.mu.RLock()
+	defer kv.mu.RUnlock()
+	val, ok := kv.data[key]
+	return val, ok
 }
